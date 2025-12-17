@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fruit Merge</title>
+    
+    <!-- Matter.js Physics Engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --bg-color: #ffe0b2;
+            --game-bg: #fff8e1;
+            --ui-text: #5d4037;
+            --accent: #ff7043;
+            --btn-text: #ffffff;
+            --splash-bg: #fff3e0;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            height: 100vh; 
+            height: 100dvh; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            padding-bottom: 60px; /* Space for Ad */
+        }
+
+        /* --- SPLASH SCREEN STYLES --- */
+        #splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--splash-bg);
+            z-index: 9999; /* Highest priority */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.5s ease-out;
+        }
+
+        #splash-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* CSS Art for Splash Fruits */
+        .splash-art {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin-bottom: 30px;
+        }
+
+        .art-fruit {
+            position: absolute;
+            border-radius: 50%;
+            left: 50%;
+            transform: translateX(-50%);
+            box-shadow: inset -5px -5px 10px rgba(0,0,0,0.1);
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .art-watermelon {
+            width: 160px; height: 160px;
+            background: #4CAF50;
+            bottom: 0;
+            z-index: 1;
+        }
+        .art-melon {
+            width: 120px; height: 120px;
+            background: #C8E6C9;
+            bottom: 40px;
+            z-index: 2;
+            animation-delay: 0.2s;
+        }
+        .art-pineapple {
+            width: 90px; height: 90px;
+            background: #FDD835;
+            bottom: 80px;
+            z-index: 3;
+            animation-delay: 0.4s;
+        }
+        .art-orange {
+            width: 60px; height: 60px;
+            background: #FF9800;
+            bottom: 110px;
+            z-index: 4;
+            animation-delay: 0.6s;
+        }
+        .art-cherry {
+            width: 30px; height: 30px;
+            background: #F44336;
+            bottom: 145px;
+            z-index: 5;
+            animation-delay: 0.8s;
+        }
+        .art-stem {
+            position: absolute;
+            width: 4px; height: 10px;
+            background: #5d4037;
+            top: -8px; left: 13px;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-10px); }
+        }
+
+        .splash-title {
+            font-size: 2.8rem;
+            color: var(--accent);
+            font-weight: 800;
+            text-align: center;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .btn-play {
+            background-color: #4CAF50;
+            color: white;
+            padding: 15px 50px;
+            font-size: 1.5rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #2E7D32;
+            transition: transform 0.1s;
+            animation: pulse 2s infinite;
+        }
+        .btn-play:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #2E7D32;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+
+        /* --- GAME UI STYLES --- */
+        .header {
+            text-align: center;
+            margin-bottom: 5px;
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2rem;
+            color: var(--ui-text);
+            text-shadow: 2px 2px 0px rgba(255,255,255,0.5);
+            letter-spacing: 1px;
+            line-height: 1.1;
+            font-weight: 900;
+        }
+
+        .score-box {
+            background: rgba(255, 255, 255, 0.6);
+            padding: 4px 15px;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--accent);
+            display: inline-block;
+            margin-top: 5px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        #game-container {
+            position: relative;
+            width: 340px; 
+            height: 500px; 
+            background-color: var(--game-bg);
+            border: 4px solid var(--ui-text);
+            border-radius: 0 0 20px 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            overflow: hidden;
+            max-height: 70vh; 
+            aspect-ratio: 340/500;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(5px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 20;
+        }
+
+        #game-over.visible {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        #game-over h2 {
+            font-size: 2rem;
+            color: #d32f2f;
+            margin-bottom: 10px;
+        }
+
+        .final-score-text {
+            font-size: 1.1rem;
+            color: var(--ui-text);
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background-color: var(--accent);
+            color: var(--btn-text);
+            border: none;
+            padding: 10px 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #e64a19;
+            transition: transform 0.1s;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #e64a19;
+        }
+
+        .restart-top {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            z-index: 50;
+        }
+
+        /* --- ADS CONTAINER --- */
+        .ad-container {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 60px; 
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            border-top: 1px solid rgba(0,0,0,0.1);
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- ================= SPLASH SCREEN ================= -->
+    <div id="splash-screen">
+        <div class="splash-art">
+            <div class="art-fruit art-watermelon"></div>
+            <div class="art-fruit art-melon"></div>
+            <div class="art-fruit art-pineapple"></div>
+            <div class="art-fruit art-orange"></div>
+            <div class="art-fruit art-cherry"><div class="art-stem"></div></div>
+        </div>
+        <div class="splash-title">FRUIT MERGE</div>
+        <button class="btn-play" onclick="startGame()">PLAY</button>
+    </div>
+    <!-- ================================================= -->
+
+    <!-- Header UI -->
+    <div class="header">
+        <h1>FRUIT MERGE</h1>
+        <div class="score-box">Score: <span id="score">0</span></div>
+    </div>
+
+    <!-- Main Game Area -->
+    <div id="game-container">
+        <button class="btn restart-top" onclick="resetGame()">↻ Restart</button>
+        <canvas id="world"></canvas>
+        <div id="game-over">
+            <h2>Game Over!</h2>
+            <p class="final-score-text">Final Score: <span id="final-score">0</span></p>
+            <button class="btn" onclick="resetGame()">Try Again</button>
+        </div>
+    </div>
+
+    <!-- ADS SECTION (Bottom) -->
+    <div class="ad-container">
+        <script type="text/javascript">
+            atOptions = {
+                'key' : 'b0129966986e254c62a771d3ed5abcfa',
+                'format' : 'iframe',
+                'height' : 50,
+                'width' : 320,
+                'params' : {}
+            };
+        </script>
+        <script type="text/javascript" src="https://www.highperformanceformat.com/b0129966986e254c62a771d3ed5abcfa/invoke.js"></script>
+    </div>
+
+    <script>
+        // --- JAVASCRIPT GAME LOGIC ---
+
+        // Splash Screen Logic
+        function startGame() {
+            const splash = document.getElementById('splash-screen');
+            splash.classList.add('hidden');
+        }
+
+        // 1. CONFIGURATION
+        const WIDTH = 340;   
+        const HEIGHT = 500;  
+        const WALL_THICKNESS = 60;
+        const GAME_OVER_Y = 100; 
+        const FLOOR_OFFSET = 50; 
+
+        // Fruit Definitions
+        const FRUITS = [
+            { label: 'cherry', radius: 14, score: 2, color: '#F44336', emoji: '🍒' },      
+            { label: 'strawberry', radius: 21, score: 4, color: '#E91E63', emoji: '🍓' },  
+            { label: 'grape', radius: 28, score: 6, color: '#9C27B0', emoji: '🍇' },      
+            { label: 'lemon', radius: 35, score: 10, color: '#FFEB3B', emoji: '🍋' },     
+            { label: 'orange', radius: 42, score: 14, color: '#FF9800', emoji: '🍊' },    
+            { label: 'apple', radius: 52, score: 20, color: '#F44336', emoji: '🍎' },     
+            { label: 'pear', radius: 62, score: 28, color: '#8BC34A', emoji: '🍐' },      
+            { label: 'peach', radius: 72, score: 36, color: '#FFCC80', emoji: '🍑' },     
+            { label: 'pineapple', radius: 85, score: 46, color: '#FDD835', emoji: '🍍' }, 
+            { label: 'melon', radius: 95, score: 60, color: '#C8E6C9', emoji: '🍈' },    
+            { label: 'watermelon', radius: 110, score: 100, color: '#4CAF50', emoji: '🍉' } 
+        ];
+
+        // 2. MATTER.JS SETUP
+        const Engine = Matter.Engine,
+              Render = Matter.Render,
+              Runner = Matter.Runner,
+              Bodies = Matter.Bodies,
+              Composite = Matter.Composite,
+              Events = Matter.Events,
+              World = Matter.World,
+              Body = Matter.Body;
+
+        let engine, render, runner;
+        let currentFruit = null; 
+        let canDrop = true;
+        let isGameOver = false;
+        let score = 0;
+
+        const container = document.getElementById('game-container');
+        const canvas = document.getElementById('world');
+        const scoreEl = document.getElementById('score');
+        const finalScoreEl = document.getElementById('final-score');
+        const gameOverEl = document.getElementById('game-over');
+
+        function init() {
+            engine = Engine.create();
+
+            render = Render.create({
+                element: container,
+                canvas: canvas,
+                engine: engine,
+                options: {
+                    width: WIDTH,
+                    height: HEIGHT,
+                    wireframes: false, 
+                    background: 'transparent',
+                    pixelRatio: window.devicePixelRatio || 1
+                }
+            });
+
+            setupWalls();
+
+            Events.on(engine, 'collisionStart', handleCollisions);
+            Events.on(render, 'afterRender', drawCustomGraphics); 
+
+            container.addEventListener('mousemove', handleInputMove);
+            container.addEventListener('touchmove', handleInputMove, { passive: false });
+            container.addEventListener('mouseup', handleInputRelease);
+            container.addEventListener('touchend', handleInputRelease);
+
+            runner = Runner.create();
+            Runner.run(runner, engine);
+            Render.run(render);
+
+            spawnNewFruit();
+        }
+
+        function setupWalls() {
+            const floorY = HEIGHT - FLOOR_OFFSET + (WALL_THICKNESS / 2);
+
+            const ground = Bodies.rectangle(WIDTH/2, floorY, WIDTH, WALL_THICKNESS, { 
+                isStatic: true, 
+                render: { fillStyle: '#e0e0e0' } 
+            });
+            
+            const leftWall = Bodies.rectangle(0 - WALL_THICKNESS/2, HEIGHT/2, WALL_THICKNESS, HEIGHT * 2, { isStatic: true, render: { visible: false } });
+            const rightWall = Bodies.rectangle(WIDTH + WALL_THICKNESS/2, HEIGHT/2, WALL_THICKNESS, HEIGHT * 2, { isStatic: true, render: { visible: false } });
+
+            World.add(engine.world, [ground, leftWall, rightWall]);
+        }
+
+        // 3. GAMEPLAY LOGIC
+        function spawnNewFruit() {
+            if (isGameOver) return;
+
+            const tier = Math.floor(Math.random() * 4);
+            const data = FRUITS[tier];
+
+            currentFruit = Bodies.circle(WIDTH / 2, 50, data.radius, {
+                isSensor: true, 
+                isStatic: true, 
+                label: 'current',
+                render: { fillStyle: data.color }
+            });
+
+            currentFruit.fruitTier = tier;
+            currentFruit.fruitEmoji = data.emoji;
+
+            World.add(engine.world, currentFruit);
+            canDrop = true;
+        }
+
+        function handleInputMove(e) {
+            if (!canDrop || isGameOver || !currentFruit) return;
+            e.preventDefault(); 
+
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            
+            const scaleX = WIDTH / rect.width;
+            let x = (clientX - rect.left) * scaleX;
+
+            const r = FRUITS[currentFruit.fruitTier].radius;
+            if (x < r + 5) x = r + 5;
+            if (x > WIDTH - r - 5) x = WIDTH - r - 5;
+
+            Body.setPosition(currentFruit, { x: x, y: 50 });
+        }
+
+        function handleInputRelease(e) {
+            if (!canDrop || isGameOver || !currentFruit) return;
+            canDrop = false; 
+
+            Body.set(currentFruit, {
+                isSensor: false,
+                isStatic: false,
+                restitution: 0.2, 
+                friction: 0.005
+            });
+
+            currentFruit = null;
+            setTimeout(spawnNewFruit, 600);
+        }
+
+        function handleCollisions(event) {
+            if (isGameOver) return;
+
+            const pairs = event.pairs;
+
+            for (let i = 0; i < pairs.length; i++) {
+                const bodyA = pairs[i].bodyA;
+                const bodyB = pairs[i].bodyB;
+
+                if (bodyA.fruitTier !== undefined && bodyB.fruitTier !== undefined) {
+                    if (bodyA.fruitTier === bodyB.fruitTier) {
+                        if (bodyA.toRemove || bodyB.toRemove) continue;
+                        mergeFruits(bodyA, bodyB);
+                    }
+                }
+            }
+        }
+
+        function mergeFruits(a, b) {
+            a.toRemove = true;
+            b.toRemove = true;
+
+            const tier = a.fruitTier;
+            const midX = (a.position.x + b.position.x) / 2;
+            const midY = (a.position.y + b.position.y) / 2;
+
+            World.remove(engine.world, [a, b]);
+
+            score += FRUITS[tier].score;
+            scoreEl.textContent = score;
+
+            if (tier < FRUITS.length - 1) {
+                const nextTier = tier + 1;
+                const data = FRUITS[nextTier];
+
+                const newFruit = Bodies.circle(midX, midY, data.radius, {
+                    restitution: 0.2,
+                    friction: 0.1,
+                    render: { fillStyle: data.color }
+                });
+
+                newFruit.fruitTier = nextTier;
+                newFruit.fruitEmoji = data.emoji;
+
+                World.add(engine.world, newFruit);
+            }
+        }
+
+        // 4. CUSTOM RENDERING
+        function drawCustomGraphics() {
+            const ctx = render.context;
+            const bodies = Composite.allBodies(engine.world);
+
+            // Draw Danger Line
+            ctx.beginPath();
+            ctx.moveTo(0, GAME_OVER_Y);
+            ctx.lineTo(WIDTH, GAME_OVER_Y);
+            ctx.strokeStyle = '#e57373';
+            ctx.setLineDash([10, 10]);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw Floor Visual Line
+            const floorVisualY = HEIGHT - FLOOR_OFFSET;
+            ctx.fillStyle = "#d7ccc8";
+            ctx.fillRect(0, floorVisualY, WIDTH, FLOOR_OFFSET);
+
+            for (let i = 0; i < bodies.length; i++) {
+                const body = bodies[i];
+                if (body.fruitEmoji) {
+                    ctx.font = `${body.circleRadius * 1.4}px Arial`; 
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillStyle = "#000";
+                    
+                    ctx.save();
+                    ctx.translate(body.position.x, body.position.y);
+                    ctx.rotate(body.angle);
+                    ctx.fillText(body.fruitEmoji, 0, 5); 
+                    ctx.restore();
+
+                    // Game Over Check
+                    if (!body.isStatic && !body.isSensor && body.position.y < GAME_OVER_Y) {
+                        if (Math.abs(body.velocity.y) < 0.2) {
+                            if (!body.deathTimer) body.deathTimer = 0;
+                            body.deathTimer++;
+                            if (body.deathTimer > 60) triggerGameOver();
+                        } else {
+                            body.deathTimer = 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        function triggerGameOver() {
+            isGameOver = true;
+            finalScoreEl.innerText = score;
+            gameOverEl.classList.add('visible');
+        }
+
+        function resetGame() {
+            World.clear(engine.world);
+            Engine.clear(engine);
+
+            score = 0;
+            scoreEl.innerText = "0";
+            isGameOver = false;
+            gameOverEl.classList.remove('visible');
+            currentFruit = null;
+
+            setupWalls(); 
+            spawnNewFruit();
+        }
+
+        window.onload = init;
+
+    </script>
+</body>
+</html>
